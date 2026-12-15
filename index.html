@@ -79,7 +79,11 @@ h1 span{color:var(--red)}
 .pc{cursor:grab}
 .pc.h circle{fill:var(--blue);stroke:#fff;stroke-width:.5}
 .pc.a circle{fill:var(--red);stroke:#fff;stroke-width:.5}
-.pc text,.bd text{fill:#fff;font:700 2.7px "Barlow Condensed",sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.pc.act circle{stroke:#e07a00;stroke-width:1.1}
+.gh{pointer-events:none}
+.gh circle{stroke-width:.4;stroke-dasharray:1 .8}
+.gh.on circle{stroke:#e07a00;stroke-width:.8}
+.pc text,.bd text,.gh text{fill:#fff;font:700 2.7px "Barlow Condensed",sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .pc .sub{fill:#13171c;font:600 2.2px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;stroke:#fff;stroke-width:.55;paint-order:stroke;stroke-linejoin:round}
 .pc .puck{fill:#0d0d0d;stroke:#fff;stroke-width:.3}
 .noaway .pc.a{display:none}
@@ -146,11 +150,6 @@ input[type=range]{padding:0;border:0;background:none;width:150px;accent-color:va
     <button id="addf">+ 장면 추가</button>
     <button id="delf">장면 삭제</button>
     <button id="resetf">장면 리셋</button>
-    <span class="lbl" style="margin-inline-start:10px">재생 방식</span>
-    <span class="grp" id="anim">
-      <button data-a="key" aria-pressed="true">장면 방식</button>
-      <button data-a="path">경로 방식</button>
-    </span>
     <span class="lbl" style="margin-inline-start:10px">재생 속도</span>
     <span class="grp" id="rate">
       <button data-r="1" aria-pressed="true">보통</button>
@@ -206,7 +205,7 @@ let S={frames:[{pos:clone(face),draw:[]}],cur:0,away:true,view:'full',info:{},an
 const w=load('hb.work');
 if(w&&Array.isArray(w.frames)&&w.frames.length){S=w;S.cur=Math.min(S.cur||0,S.frames.length-1);normFrames(S.frames)}
 S.info=S.info||{};S.rate=[1,.5,.25].includes(S.rate)?S.rate:1;S.anim=S.anim==='path'?'path':'key';
-let mode='move',color=COLORS[0],undo=[],redo=[],redoBak=[],drag=null,draft=null,erasing=false,snapped=false,playing=0,edSel=null,edSnap=false;
+let mode='move',color=COLORS[0],undo=[],redo=[],redoBak=[],drag=null,draft=null,erasing=false,snapped=false,playing=0,act=null,edSel=null,edSnap=false;
 const fr=()=>S.frames[S.cur];
 const sp=id=>{const v=+(S.info[id]||{}).sp;return v>=.5&&v<=2?v:1};
 const nm=id=>{const t=T.find(x=>x[0]===id);return !t?'':t[2]==='p'?'퍽':(t[2]==='h'?'파랑 ':'빨강 ')+t[1]};
@@ -283,29 +282,40 @@ function drawSvg(d,i){
     const q=along(g,Math.max(0,L-2.6)),an=Math.atan2(e[1]-q[1],e[0]-q[0]),h=2.6;
     const p1=f(e[0]-h*Math.cos(an-.42))+','+f(e[1]-h*Math.sin(an-.42)),p2=f(e[0]-h*Math.cos(an+.42))+','+f(e[1]-h*Math.sin(an+.42));
     b=`<path d="${s}" class="hit"/><path d="${s}" stroke="${c}" class="ln${d.t==='pass'?' dash':''}"/><polygon points="${f(e[0])},${f(e[1])} ${p1} ${p2}" fill="${c}"/>`;
-    if(S.anim==='path'&&d.o&&i>=0){const m=along(g,L*.4);
+    if(d.o&&i>=0){const m=along(g,L*.4);
       b+=`<g class="bd" transform="translate(${f(m[0])} ${f(m[1])})"><circle r="1.7" stroke="${c}"/><text>${+d.s||1}</text></g>`}
   }
   return `<g data-i="${i}"${edSel&&edSel.k==='path'&&edSel.i===i?' class="sel"':''}>${b}</g>`;
 }
-const renderInk=()=>{ink.innerHTML=fr().draw.map(drawSvg).join('')};
+const isMove=d=>d.t==='skate'||d.t==='drib';
+const owners=()=>[...new Set(fr().draw.filter(d=>d.o&&isMove(d)).map(d=>d.o))].filter(id=>fr().pos[id]);
+function chainEnd(id){ // 그 선수의 마지막 이동 경로가 끝나는 곳 (없으면 현재 위치)
+  let en=fr().pos[id],bs=-1;
+  for(const d of fr().draw)if(d.o===id&&isMove(d)&&(+d.s||1)>=bs){bs=+d.s||1;en=d.p[d.p.length-1]}
+  return [+en[0].toFixed(1),+en[1].toFixed(1)];
+}
+function ghosts(){
+  return owners().map(id=>{
+    const t=T.find(x=>x[0]===id);if(t[2]==='a'&&!S.away)return '';
+    const e=chainEnd(id),o=S.info[id]||{},col=t[2]==='h'?'#0b3d91':'#c8102e';
+    return `<g class="gh${id===act?' on':''}" transform="translate(${e[0]} ${e[1]})"><circle r="3.4" fill="${col}" fill-opacity=".16" stroke="${col}"/><text style="fill:${col}">${esc(o.n||o.ps||t[1])}</text></g>`;
+  }).join('');
+}
+const renderInk=()=>{ink.innerHTML=fr().draw.map(drawSvg).join('')+ghosts()};
+function markAct(){for(const id in els)els[id].classList.toggle('act',id===act)}
 function renderFrames(){
   $('#frames').innerHTML=S.frames.map((f,i)=>`<button data-f="${i}" aria-pressed="${i===S.cur}">${i+1}</button>`).join('');
   $('#delf').disabled=S.frames.length<2;
 }
-const HELP={
-  key:'장면 방식: 장면마다 선수 위치를 잡아 두면, 재생할 때 장면 사이를 선수별 속도로 이어서 움직입니다.',
-  path:'경로 방식: 선수 위에서 시작한 스케이팅·드리블·패스 선을 따라 움직입니다. 선 위 숫자는 실행 순서이고 같은 숫자는 동시에 움직여요. 이동 모드에서 선을 탭하면 순서와 종류를 바꿀 수 있습니다.'
-};
+const HELP='스케이팅·드리블·패스를 고르고 선수에서 시작해 선을 그리면 그 선수가 선을 그대로 따라 움직입니다. 선수를 한 번 탭해 선택하면(주황 테두리) 다음 선이 그 선수의 마지막 도착 지점(점선 원)에서 이어집니다. 선 위 숫자는 실행 순서이고 같은 숫자는 동시에 움직여요. 이동 모드에서 선을 탭하면 순서·종류를, 선수를 탭하면 등번호·이름·속도를 바꿉니다. 장면을 추가하면 다음 장면으로 이어서 재생돼요.';
 function render(){
   ed.hidden=true;edSel=null;
   relabel();place(fr().pos);renderInk();renderFrames();
   svg.classList.toggle('noaway',!S.away);$('#away').setAttribute('aria-pressed',S.away);
   svg.setAttribute('viewBox',S.view==='half'?'98 -2 104 89':S.view==='def'?'-2 -2 104 89':'-2 -2 204 89');
   for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',b.dataset.v===S.view);
-  for(const b of document.querySelectorAll('#anim button'))b.setAttribute('aria-pressed',b.dataset.a===S.anim);
   for(const b of document.querySelectorAll('#rate button'))b.setAttribute('aria-pressed',+b.dataset.r===S.rate);
-  $('#help').textContent=HELP[S.anim]+' 이동 모드에서 선수를 탭하면 등번호와 속도를 정할 수 있어요.';
+  $('#help').textContent=HELP;markAct();
   btns();
 }
 const save=()=>store('hb.work',S);
@@ -374,16 +384,21 @@ svg.addEventListener('pointerdown',e=>{
   }else if(mode==='erase'){erasing=true;snapped=false;rub(e)}
   else if(mode==='pen'){snap();draft={t:'pen',c:color,p:[p]}}
   else{
-    snap();let a=p,o=null;
-    if(pc){const id=pc.dataset.id,q=fr().pos[id];
-      if(q&&(id!=='pk'||mode==='pass')){o=id;a=[+q[0].toFixed(1),+q[1].toFixed(1)]}}
-    else for(const d of fr().draw){ // 앞 경로의 끝에서 시작하면 같은 선수의 다음 동작으로 연결
-      if(!d.o||d.t==='pen'||d.t==='pass')continue;
-      const en=d.p[d.p.length-1];
-      if(Math.hypot(en[0]-p[0],en[1]-p[1])<3.5){o=d.o;a=en.slice()}
+    snap();let a=p,o=null,hit=false;const pos=fr().pos;
+    if(pc){
+      let id=pc.dataset.id;
+      if(id==='pk'&&pos.pk){ // 퍽에서 시작하면 퍽을 가진(가장 가까운) 선수의 동작으로
+        let best=6;for(const k in pos){if(k==='pk'||!pos[k])continue;const dd=Math.hypot(pos[k][0]-pos.pk[0],pos[k][1]-pos.pk[1]);if(dd<best){best=dd;id=k}}
+      }
+      if(pos[id]&&(id!=='pk'||mode==='pass')){o=id;hit=true}
+    }else{ // 도착 지점(점선 원) 근처에서 시작하면 그 선수의 다음 동작
+      let best=4.5;for(const id of owners()){const en=chainEnd(id),dd=Math.hypot(en[0]-p[0],en[1]-p[1]);if(dd<best){best=dd;o=id;hit=true}}
     }
+    if(!o&&act&&pos[act])o=act; // 선택해 둔 선수가 있으면 그 선수에 이어서
+    if(o){a=chainEnd(o);act=o}
     const s=o?Math.max(0,...fr().draw.filter(d=>d.o===o).map(d=>+d.s||1))+1:1;
-    draft={t:mode,c:color,p:[a],o,s};
+    draft={t:mode,c:color,p:[a],o,s,hit};
+    markAct();renderInk();
   }
   try{svg.setPointerCapture(e.pointerId)}catch(x){}
   e.preventDefault();
@@ -414,10 +429,12 @@ const end=()=>{
     }else save();
   }
   if(draft){
-    const d=draft;draft=null;live.innerHTML='';
-    if(d.t!=='pen')d.p=rdp(d.p,.8);
+    const d=draft,hit=d.hit;draft=null;live.innerHTML='';delete d.hit;
+    if(d.t!=='pen')d.p=rdp(d.p,.4);
     const ok=d.t==='pen'?d.p.length>2:geo(d.p).L>2;
-    if(ok){fr().draw.push(d);renderInk();save()}else unsnap();
+    if(ok){fr().draw.push(d);save()}
+    else{unsnap();if(d.t!=='pen'&&!hit)act=null} // 빈 곳을 탭하면 선택 해제
+    markAct();renderInk();
   }
   erasing=false;
 };
@@ -436,7 +453,6 @@ $('#colors').addEventListener('click',e=>{
   if(mode==='move'||mode==='erase')$('#modes [data-m=skate]').click();
 });
 $('#views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.view=b.dataset.v;render();save()});
-$('#anim').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||playing)return;S.anim=b.dataset.a;render();save()});
 $('#rate').addEventListener('click',e=>{ // 재생 중에도 바꿀 수 있음
   const b=e.target.closest('[data-r]');if(!b)return;S.rate=+b.dataset.r;
   for(const x of document.querySelectorAll('#rate button'))x.setAttribute('aria-pressed',x===b);
@@ -506,11 +522,11 @@ function frameSteps(frame,f){
 const endPos=frame=>clone(frameSteps(frame,0).end);
 function buildSegs(){
   const segs=[],last=S.frames.length-1;
-  if(S.anim==='key'){
-    for(let i=S.cur<last?S.cur:0;i<last;i++)segs.push(trans(S.frames[i].pos,S.frames[i+1].pos,i));
-  }else for(let f=S.cur;f<=last;f++){
+  let f0=S.cur;
+  if(f0===last&&last>0&&!frameSteps(S.frames[last],last).segs.length)f0=0;
+  for(let f=f0;f<=last;f++){
     const r=frameSteps(S.frames[f],f);segs.push(...r.segs);
-    if(f<last&&segs.length)segs.push(trans(r.end,S.frames[f+1].pos,f));
+    if(f<last)segs.push(trans(r.end,S.frames[f+1].pos,f));
   }
   return segs;
 }
@@ -518,9 +534,8 @@ const playBtn=$('#play');
 function stop(){playing=0;playBtn.textContent='▶ 재생';render()}
 playBtn.onclick=()=>{
   if(playing){stop();return}
-  if(S.anim==='key'&&S.frames.length<2){msg('장면을 2개 이상 만들면 재생할 수 있어요.');return}
   const segs=buildSegs();
-  if(!segs.some(s=>s.dur>0)){msg(S.anim==='path'?'선수 위에서 시작하는 스케이팅·드리블·패스 선을 그리면 그 경로대로 움직여요.':'장면마다 선수 위치를 다르게 잡아 주세요.');return}
+  if(!segs.some(s=>s.dur>0)){msg('선수에서 시작하는 스케이팅·드리블·패스 선을 그리거나, 장면을 추가해 위치를 바꾸면 움직여요.');return}
   segs[segs.length-1].hold=.9;
   ed.hidden=true;edSel=null;
   playing=1;playBtn.textContent='■ 정지';
