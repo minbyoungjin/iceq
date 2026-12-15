@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>아이스큐 작전판</title>
+<meta name="claude:search" content="아이패드에서 손가락으로 쓰는 아이스하키 전술 보드입니다. 흰 빙판 위에 파란 팀과 빨간 팀 선수, 퍽을 끌어 옮기고 등번호와 선수별 속도를 정하며, 스케이팅, 패스, 드리블 경로를 곡선으로 그립니다. 장면(키프레임) 방식과 경로 방식 두 가지로 움직임을 재생하고 작전을 저장할 수 있습니다. 코치용 하키 작전판, 전술판, 플레이북과 비슷합니다.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아이스큐">
+<meta name="theme-color" content="#0b3d91">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e8ec,#15181c);--panel:light-dark(#ffffff,#23282e);--ink:light-dark(#13171c,#eef1f4);--mute:light-dark(#56606b,#9ba5b0);--line:light-dark(#cfd6dd,#363d45);--red:#c8102e;--blue:#0b3d91}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;min-height:100dvh;-webkit-user-select:none;user-select:none}
+button,select,input{font:600 15px/1 inherit;color:var(--ink)}
+button,select{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px 6px}
+h1{margin:0;font:700 34px/1.05 "Barlow Condensed","Apple SD Gothic Neo",sans-serif;letter-spacing:.01em;flex:1}
+h1 span{color:var(--red)}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;padding:6px 16px}
+.sw{width:44px;padding:0;justify-content:center}
+.sw i{width:22px;height:22px;border-radius:50%;display:block}
+.sw[aria-pressed=true]{background:var(--panel);border:3px solid var(--ink)}
+.ic{width:26px;height:12px;flex:none}
+</style>
+<header>
+  <h1>아이스큐 <span>작전판</span></h1>
+  <div class="grp" id="views">
+    <button data-v="full" aria-pressed="true">전체 링크</button>
+    <button data-v="def">수비 존</button>
+    <button data-v="half">공격 존</button>
+  </div>
+</header>
+<div class="tools">
+  <div class="grp" id="modes">
+    <button data-m="move" aria-pressed="true">이동</button>
+    <button data-m="skate"><svg class="ic" viewBox="0 0 26 12"><path d="M1 6H20" stroke="currentColor" stroke-width="2"/><path d="M18 1l7 5-7 5z" fill="currentColor"/></svg>스케이팅</button>
+    <button data-m="pass"><svg class="ic" viewBox="0 0 26 12"><path d="M1 6H20" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M18 1l7 5-7 5z" fill="currentColor"/></svg>패스</button>
+    <button data-m="drib"><svg class="ic" viewBox="0 0 26 12"><path d="M1 6q2.5-5 5 0t5 0 5 0 4 0" stroke="currentColor" stroke-width="2" fill="none"/><path d="M18 1l7 5-7 5z" fill="currentColor"/></svg>드리블</button>
+    <button data-m="pen">펜</button>
+    <button data-m="erase">지우개</button>
+  </div>
+  <div class="grp" id="colors"></div>
+  <div class="grp">
+    <button id="undo" disabled>되돌리기</button>
+    <button id="redo" disabled>되살리기</button>
+    <button id="clear">선 지우기</button>
+    <button id="away" aria-pressed="true">상대팀</button>
+    <select id="preset" aria-label="포메이션 불러오기">
+      <option value="">포메이션…</option>
+      <option value="face">센터 페이스오프</option>
+      <option value="brk">브레이크아웃</option>
+      <option value="pp">파워플레이 1-3-1</option>
+    </select>
+  </div>
+</div>
+
+<style>
+.board{flex:1;display:grid;place-items:center;padding:6px 12px}
+#rink{width:100%;max-width:1400px;height:auto;max-height:calc(100dvh - 270px);min-height:240px;touch-action:none;display:block}
+.pc{cursor:grab}
+.pc.h circle{fill:var(--blue);stroke:#fff;stroke-width:.5}
+.pc.a circle{fill:var(--red);stroke:#fff;stroke-width:.5}
+.pc text,.bd text{fill:#fff;font:700 2.7px "Barlow Condensed",sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.pc .sub{fill:#13171c;font:600 2.2px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;stroke:#fff;stroke-width:.55;paint-order:stroke;stroke-linejoin:round}
+.pc .puck{fill:#0d0d0d;stroke:#fff;stroke-width:.3}
+.noaway .pc.a{display:none}
+.hit{fill:none;stroke:transparent;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.ln{fill:none;stroke-width:.65;stroke-linecap:round;stroke-linejoin:round}
+.sel .ln{stroke-width:1.2}
+.dash{stroke-dasharray:1.6 1.3}
+.bd circle{fill:#fff;stroke-width:.3}
+.bd text{fill:#111;font-size:2.3px}
+#live{pointer-events:none}
+.erase #ink g:hover .ln{opacity:.4}
+</style>
+<main class="board">
+<svg id="rink" viewBox="-2 -2 204 89" aria-label="아이스하키 링크">
+  <g id="ice">
+    <rect x="0" y="0" width="200" height="85" rx="28" fill="#fbfdff" stroke="#20252b" stroke-width=".9"/>
+    <path d="M11 5.75V79.25M189 5.75V79.25" stroke="#c8102e" stroke-width=".3"/>
+    <rect x="74.5" y="0" width="1.1" height="85" fill="#0b3d91"/>
+    <rect x="124.4" y="0" width="1.1" height="85" fill="#0b3d91"/>
+    <rect x="99.45" y="0" width="1.1" height="85" fill="#c8102e"/>
+    <circle cx="100" cy="42.5" r="15" fill="none" stroke="#0b3d91" stroke-width=".35"/>
+    <circle cx="100" cy="42.5" r=".6" fill="#0b3d91"/>
+    <g fill="none" stroke="#c8102e" stroke-width=".35">
+      <circle cx="31" cy="20.5" r="15"/><circle cx="31" cy="64.5" r="15"/>
+      <circle cx="169" cy="20.5" r="15"/><circle cx="169" cy="64.5" r="15"/>
+    </g>
+    <g fill="#c8102e">
+      <circle cx="31" cy="20.5" r="1"/><circle cx="31" cy="64.5" r="1"/><circle cx="169" cy="20.5" r="1"/><circle cx="169" cy="64.5" r="1"/>
+      <circle cx="80" cy="20.5" r="1"/><circle cx="80" cy="64.5" r="1"/><circle cx="120" cy="20.5" r="1"/><circle cx="120" cy="64.5" r="1"/>
+    </g>
+    <path d="M11 36.5A6 6 0 0 1 11 48.5Z M189 36.5A6 6 0 0 0 189 48.5Z" fill="#cfe6f7" stroke="#c8102e" stroke-width=".3"/>
+    <rect x="7.7" y="39.5" width="3.3" height="6" rx=".8" fill="none" stroke="#c8102e" stroke-width=".45"/>
+    <rect x="189" y="39.5" width="3.3" height="6" rx=".8" fill="none" stroke="#c8102e" stroke-width=".45"/>
+  </g>
+  <g id="ink"></g>
+  <g id="pcs"></g>
+  <g id="live"></g>
+</svg>
+</main>
+
+<style>
+.foot{display:grid;gap:8px;padding:6px 16px 16px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lbl{font:700 18px/1 "Barlow Condensed","Apple SD Gothic Neo",sans-serif;margin-inline-end:6px}
+#frames button{min-width:44px;justify-content:center}
+#play{background:var(--red);color:#fff;border-color:var(--red)}
+input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);width:min(240px,100%);-webkit-user-select:text;user-select:text}
+input[type=range]{padding:0;border:0;background:none;width:150px;accent-color:var(--red)}
+.chip{display:inline-flex}
+.chip button:first-child{border-radius:10px 0 0 10px}
+.chip button:last-child{border-radius:0 10px 10px 0;border-inline-start:0;padding:0 12px;color:var(--mute)}
+#ed{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:calc(100vw - 24px);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--panel);border:2px solid var(--ink);box-shadow:0 8px 30px #0005}
+#ed[hidden]{display:none}
+#ed label{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+#ed #edn,#ed #edps{width:72px;text-align:center}
+#ed #ednm{width:130px}
+#ed output{font-weight:700;min-width:1.5em;text-align:center}
+#ed b{font:700 20px/1 "Barlow Condensed","Apple SD Gothic Neo",sans-serif}
+</style>
+<section class="foot">
+  <div class="row">
+    <span class="lbl">장면</span>
+    <span class="row" id="frames"></span>
+    <button id="addf">+ 장면 추가</button>
+    <button id="delf">장면 삭제</button>
+    <button id="resetf">장면 리셋</button>
+    <span class="lbl" style="margin-inline-start:10px">재생 방식</span>
+    <span class="grp" id="anim">
+      <button data-a="key" aria-pressed="true">장면 방식</button>
+      <button data-a="path">경로 방식</button>
+    </span>
+    <span class="lbl" style="margin-inline-start:10px">재생 속도</span>
+    <span class="grp" id="rate">
+      <button data-r="1" aria-pressed="true">보통</button>
+      <button data-r="0.5">느리게</button>
+      <button data-r="0.25">아주 느리게</button>
+    </span>
+    <button id="play">▶ 재생</button>
+    <span class="lbl" style="margin-inline-start:10px">시연</span>
+    <span class="grp" id="demos">
+      <button data-d="give">기브앤고</button>
+      <button data-d="rush">역습</button>
+    </span>
+  </div>
+  <div class="row">
+    <span class="lbl">작전</span>
+    <input id="pname" placeholder="작전 이름 (예: PP 1-3-1)" maxlength="40">
+    <button id="save">저장</button>
+    <span class="row" id="saves"></span>
+    <span class="mute" id="msg"></span>
+  </div>
+  <p class="mute" style="margin:0" id="help"></p>
+</section>
+<div id="ed" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const svg=$('#rink'),ink=$('#ink'),pcs=$('#pcs'),live=$('#live'),ed=$('#ed');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+
+const ROLES=['C','LW','RW','LD','RD','G'];
+const T=[...ROLES.map(r=>['h'+r,r,'h']),...ROLES.map(r=>['a'+r,r,'a']),['pk','','p']];
+const face={hG:[14,42.5],hLD:[78,26],hRD:[78,59],hLW:[96,20],hRW:[96,65],hC:[96.6,42.5],pk:[100,42.5]};
+for(const r of ROLES){const p=face['h'+r];face['a'+r]=[200-p[0],85-p[1]]}
+const PRE={
+  face,
+  brk:{hG:[14,42.5],hLD:[5,38],hRD:[20,68],hC:[30,52],hLW:[58,11],hRW:[46,76],pk:[6.5,40.5],
+       aC:[34,30],aLW:[56,60],aRW:[62,22],aLD:[92,28],aRD:[92,58],aG:[186,42.5]},
+  pp:{hG:[14,42.5],hLD:[130,42.5],hLW:[152,13],hRW:[152,72],hC:[163,42.5],hRD:[182,49],pk:[154,15],
+      aC:[162,29],aLW:[162,56],aLD:[177,33],aRD:[177,52],aG:[186,42.5],aRW:null}
+};
+const COLORS=['#111111','#c8102e','#0b5fd1','#e07a00'];
+const okC=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#111111';
+const TN={skate:'스케이팅',pass:'패스',drib:'드리블'};
+const V=26,VP=75; // 초당 피트: 기본 스케이팅 속도, 패스 속도
+
+// 예전 저장분(직선 화살표 a,b)을 새 형식(점 목록 p)으로 변환
+function normFrames(fs){for(const f of fs)for(const d of f.draw||(f.draw=[]))if(d.a&&d.b){d.p=[d.a,d.b];delete d.a;delete d.b}return fs}
+let S={frames:[{pos:clone(face),draw:[]}],cur:0,away:true,view:'full',info:{},anim:'key'};
+const w=load('hb.work');
+if(w&&Array.isArray(w.frames)&&w.frames.length){S=w;S.cur=Math.min(S.cur||0,S.frames.length-1);normFrames(S.frames)}
+S.info=S.info||{};S.rate=[1,.5,.25].includes(S.rate)?S.rate:1;S.anim=S.anim==='path'?'path':'key';
+let mode='move',color=COLORS[0],undo=[],redo=[],redoBak=[],drag=null,draft=null,erasing=false,snapped=false,playing=0,edSel=null,edSnap=false;
+const fr=()=>S.frames[S.cur];
+const sp=id=>{const v=+(S.info[id]||{}).sp;return v>=.5&&v<=2?v:1};
+const nm=id=>{const t=T.find(x=>x[0]===id);return !t?'':t[2]==='p'?'퍽':(t[2]==='h'?'파랑 ':'빨강 ')+t[1]};
+
+// ── 경로 기하 ──
+function dense(p){
+  if(p.length<3)return p;
+  const o=[p[0]];
+  for(let i=0;i<p.length-1;i++){
+    const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||c;
+    for(let k=1;k<=8;k++){const t=k/8,t2=t*t,t3=t2*t;
+      o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t2+(3*b[j]-a[j]-3*c[j]+d[j])*t3)))}
+  }
+  return o;
+}
+function geo(p){
+  const D=dense(p.length>1?p:[p[0],p[0]]),cum=[0];
+  for(let i=1;i<D.length;i++)cum.push(cum[i-1]+Math.hypot(D[i][0]-D[i-1][0],D[i][1]-D[i-1][1]));
+  return {D,cum,L:cum[cum.length-1]};
+}
+function along(g,d){
+  const {D,cum}=g;d=Math.min(g.L,Math.max(0,d));
+  let i=1;while(i<D.length-1&&cum[i]<d)i++;
+  const a=D[i-1],b=D[i],sl=(cum[i]-cum[i-1])||1,f=(d-cum[i-1])/sl;
+  return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,(b[0]-a[0])/sl,(b[1]-a[1])/sl];
+}
+function rdp(p,e){
+  if(p.length<3)return p;
+  const [ax,ay]=p[0],[bx,by]=p[p.length-1],L=Math.hypot(bx-ax,by-ay)||1;
+  let m=0,ix=0;
+  for(let i=1;i<p.length-1;i++){const d=Math.abs((p[i][0]-ax)*(by-ay)-(p[i][1]-ay)*(bx-ax))/L;if(d>m){m=d;ix=i}}
+  if(m<=e)return [p[0],p[p.length-1]];
+  return rdp(p.slice(0,ix+1),e).slice(0,-1).concat(rdp(p.slice(ix),e));
+}
+
+// ── 그리기 ──
+const els={};
+for(const [id,lab,tm] of T){
+  const g=document.createElementNS(NS,'g');
+  g.setAttribute('class','pc '+tm);g.dataset.id=id;
+  g.innerHTML=tm==='p'?'<circle r="3.2" fill="transparent"/><circle r="1.7" class="puck"/>':'<circle r="3.4"/><text></text><text class="sub" y="5.4"></text>';
+  pcs.appendChild(g);els[id]=g;
+}
+function relabel(){
+  for(const [id,lab,tm] of T){if(tm==='p')continue;
+    const o=S.info[id]||{},ps=o.ps||lab,t=o.n||ps,x=els[id].querySelector('text');
+    x.textContent=t;x.style.fontSize=(t.length>2?2.1:t.length>1?2.5:2.9)+'px';
+    // 원 아래 표기: 이름 옆에 포지션 (등번호가 원 안을 차지할 때)
+    els[id].querySelector('.sub').textContent=[o.nm,o.n||o.nm&&o.ps?ps:''].filter(Boolean).join(' ')}
+}
+function place(pos){
+  for(const id in els){const p=pos[id],g=els[id];
+    if(!p){g.style.display='none';continue}
+    g.style.display='';g.setAttribute('transform',`translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})`)}
+}
+function drawSvg(d,i){
+  const c=okC(d.c),f=x=>x.toFixed(2);let b;
+  if(d.t==='pen'){
+    const pts=d.p.map(q=>q[0]+','+q[1]).join(' ');
+    b=`<polyline points="${pts}" class="hit"/><polyline points="${pts}" stroke="${c}" class="ln"/>`;
+  }else{
+    if(d.p.length<2)return '';
+    const g=geo(d.p),L=g.L;if(L<.5)return '';
+    const Lb=Math.max(0,L-1.5),e=along(g,L),eb=along(g,Lb);let s;
+    if(d.t==='drib'){
+      const Lw=Math.max(0,L-4),n=Math.max(1,Math.round(Lw/4)),st=Math.max(1,Math.ceil(Lw/.5));
+      s=`M${f(g.D[0][0])} ${f(g.D[0][1])}`;
+      if(Lw>0)for(let k=1;k<=st;k++){const dd=k/st*Lw,a=along(g,dd),o=Math.sin(dd/Lw*n*2*Math.PI)*1.3;s+=` L${f(a[0]-a[3]*o)} ${f(a[1]+a[2]*o)}`}
+    }else{
+      s='';for(let j=0;j<g.D.length&&g.cum[j]<Lb;j++)s+=`${j?' L':'M'}${f(g.D[j][0])} ${f(g.D[j][1])}`;
+      if(!s)s=`M${f(g.D[0][0])} ${f(g.D[0][1])}`;
+    }
+    s+=` L${f(eb[0])} ${f(eb[1])}`;
+    const q=along(g,Math.max(0,L-2.6)),an=Math.atan2(e[1]-q[1],e[0]-q[0]),h=2.6;
+    const p1=f(e[0]-h*Math.cos(an-.42))+','+f(e[1]-h*Math.sin(an-.42)),p2=f(e[0]-h*Math.cos(an+.42))+','+f(e[1]-h*Math.sin(an+.42));
+    b=`<path d="${s}" class="hit"/><path d="${s}" stroke="${c}" class="ln${d.t==='pass'?' dash':''}"/><polygon points="${f(e[0])},${f(e[1])} ${p1} ${p2}" fill="${c}"/>`;
+    if(S.anim==='path'&&d.o&&i>=0){const m=along(g,L*.4);
+      b+=`<g class="bd" transform="translate(${f(m[0])} ${f(m[1])})"><circle r="1.7" stroke="${c}"/><text>${+d.s||1}</text></g>`}
+  }
+  return `<g data-i="${i}"${edSel&&edSel.k==='path'&&edSel.i===i?' class="sel"':''}>${b}</g>`;
+}
+const renderInk=()=>{ink.innerHTML=fr().draw.map(drawSvg).join('')};
+function renderFrames(){
+  $('#frames').innerHTML=S.frames.map((f,i)=>`<button data-f="${i}" aria-pressed="${i===S.cur}">${i+1}</button>`).join('');
+  $('#delf').disabled=S.frames.length<2;
+}
+const HELP={
+  key:'장면 방식: 장면마다 선수 위치를 잡아 두면, 재생할 때 장면 사이를 선수별 속도로 이어서 움직입니다.',
+  path:'경로 방식: 선수 위에서 시작한 스케이팅·드리블·패스 선을 따라 움직입니다. 선 위 숫자는 실행 순서이고 같은 숫자는 동시에 움직여요. 이동 모드에서 선을 탭하면 순서와 종류를 바꿀 수 있습니다.'
+};
+function render(){
+  ed.hidden=true;edSel=null;
+  relabel();place(fr().pos);renderInk();renderFrames();
+  svg.classList.toggle('noaway',!S.away);$('#away').setAttribute('aria-pressed',S.away);
+  svg.setAttribute('viewBox',S.view==='half'?'98 -2 104 89':S.view==='def'?'-2 -2 104 89':'-2 -2 204 89');
+  for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',b.dataset.v===S.view);
+  for(const b of document.querySelectorAll('#anim button'))b.setAttribute('aria-pressed',b.dataset.a===S.anim);
+  for(const b of document.querySelectorAll('#rate button'))b.setAttribute('aria-pressed',+b.dataset.r===S.rate);
+  $('#help').textContent=HELP[S.anim]+' 이동 모드에서 선수를 탭하면 등번호와 속도를 정할 수 있어요.';
+  btns();
+}
+const save=()=>store('hb.work',S);
+function btns(){$('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length}
+function snap(){undo.push(JSON.stringify(S));if(undo.length>80)undo.shift();redoBak=redo;redo=[];btns()}
+const unsnap=()=>{undo.pop();redo=redoBak;btns()};
+function pt(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return [+p.x.toFixed(1),+p.y.toFixed(1)]}
+function rub(e){
+  const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest&&el.closest('#ink [data-i]');
+  if(!g)return;
+  if(!snapped){snap();snapped=true}
+  ed.hidden=true;edSel=null;
+  fr().draw.splice(+g.dataset.i,1);renderInk();save();
+}
+
+// ── 편집 패널 (선수 / 경로) ──
+function spLabel(){const v=sp(edSel.id);$('#edo').textContent='×'+v.toFixed(1)+(v<.9?' 느림':v>1.1?' 빠름':' 보통')}
+function openPlayer(id){
+  if(id==='pk')return;
+  edSel={k:'pl',id};edSnap=false;renderInk();
+  const t=T.find(x=>x[0]===id),inf=S.info[id]||{};
+  ed.innerHTML=`<b>${esc(nm(id))}</b><label>등번호 <input id="edn" inputmode="numeric" maxlength="2" value="${esc(inf.n||'')}" placeholder="${t[1]}"></label><label>이름 <input id="ednm" maxlength="8" value="${esc(inf.nm||'')}" placeholder="선수 이름"></label><label>포지션 <input id="edps" maxlength="3" value="${esc(inf.ps||'')}" placeholder="${t[1]}"></label><label>속도 <input id="eds" type="range" min="0.5" max="2" step="0.1" value="${sp(id)}"><output id="edo"></output></label><button data-x>닫기</button>`;
+  ed.hidden=false;spLabel();
+}
+function renderEdPath(){
+  const d=fr().draw[edSel.i];
+  ed.innerHTML=`<b>${d.o?esc(nm(d.o))+' 경로':'경로'}</b><span class="grp">${Object.keys(TN).map(k=>`<button data-t="${k}" aria-pressed="${d.t===k}">${TN[k]}</button>`).join('')}</span>`
+    +(d.o?`<span class="grp">순서 <button data-s="-1" aria-label="순서 앞으로">−</button><output>${+d.s||1}</output><button data-s="1" aria-label="순서 뒤로">+</button></span>`
+         :'<span class="mute">선수에서 시작하지 않은 선은 재생 때 움직이지 않아요.</span>')
+    +'<button data-del>삭제</button><button data-x>닫기</button>';
+  ed.hidden=false;
+}
+function openPath(i){const d=fr().draw[i];if(!d||d.t==='pen')return;edSel={k:'path',i};renderEdPath();renderInk()}
+function closeEd(){ed.hidden=true;if(edSel){edSel=null;renderInk()}}
+ed.addEventListener('input',e=>{
+  if(!edSel||edSel.k!=='pl')return;
+  if(!edSnap){snap();edSnap=true}
+  const o=S.info[edSel.id]||(S.info[edSel.id]={});
+  if(e.target.id==='edn'){o.n=e.target.value.replace(/\D/g,'').slice(0,2);e.target.value=o.n;relabel()}
+  if(e.target.id==='ednm'){o.nm=e.target.value.slice(0,8);relabel()}
+  if(e.target.id==='edps'){o.ps=e.target.value.trim().slice(0,3).toUpperCase();relabel()}
+  if(e.target.id==='eds'){o.sp=+e.target.value;spLabel()}
+  save();
+});
+ed.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if('x' in b.dataset){closeEd();return}
+  if(!edSel||edSel.k!=='path')return;
+  const d=fr().draw[edSel.i];if(!d)return;
+  snap();
+  if('del' in b.dataset){fr().draw.splice(edSel.i,1);closeEd();save();return}
+  if(b.dataset.t)d.t=b.dataset.t;
+  if(b.dataset.s)d.s=Math.min(20,Math.max(1,(+d.s||1)+ +b.dataset.s));
+  renderEdPath();renderInk();save();
+});
+
+// ── 포인터 ──
+svg.addEventListener('pointerdown',e=>{
+  if(playing)return;
+  const p=pt(e),pc=e.target.closest('.pc');
+  if(mode==='move'){
+    if(!pc){const g=e.target.closest('#ink [data-i]');if(g)openPath(+g.dataset.i);else closeEd();return}
+    const id=pc.dataset.id,q=fr().pos[id];if(!q)return;
+    snap();
+    drag={id,o:[q[0]-p[0],q[1]-p[1]],q0:q.slice(),mv:0,own:fr().draw.filter(d=>d.o===id).map(d=>({d,p0:clone(d.p)}))};
+  }else if(mode==='erase'){erasing=true;snapped=false;rub(e)}
+  else if(mode==='pen'){snap();draft={t:'pen',c:color,p:[p]}}
+  else{
+    snap();let a=p,o=null;
+    if(pc){const id=pc.dataset.id,q=fr().pos[id];
+      if(q&&(id!=='pk'||mode==='pass')){o=id;a=[+q[0].toFixed(1),+q[1].toFixed(1)]}}
+    else for(const d of fr().draw){ // 앞 경로의 끝에서 시작하면 같은 선수의 다음 동작으로 연결
+      if(!d.o||d.t==='pen'||d.t==='pass')continue;
+      const en=d.p[d.p.length-1];
+      if(Math.hypot(en[0]-p[0],en[1]-p[1])<3.5){o=d.o;a=en.slice()}
+    }
+    const s=o?Math.max(0,...fr().draw.filter(d=>d.o===o).map(d=>+d.s||1))+1:1;
+    draft={t:mode,c:color,p:[a],o,s};
+  }
+  try{svg.setPointerCapture(e.pointerId)}catch(x){}
+  e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+  if(drag){
+    const p=pt(e),np=[Math.min(201,Math.max(-1,p[0]+drag.o[0])),Math.min(86,Math.max(-1,p[1]+drag.o[1]))];
+    const dx=np[0]-drag.q0[0],dy=np[1]-drag.q0[1];
+    drag.mv=Math.max(drag.mv,Math.hypot(dx,dy));
+    fr().pos[drag.id]=np;
+    for(const {d,p0} of drag.own)d.p=p0.map(q=>[+(q[0]+dx).toFixed(1),+(q[1]+dy).toFixed(1)]);
+    place(fr().pos);if(drag.own.length)renderInk();
+  }else if(draft){
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    for(const ev of evs.length?evs:[e]){
+      const p=pt(ev),l=draft.p[draft.p.length-1];
+      if(Math.hypot(p[0]-l[0],p[1]-l[1])>(draft.t==='pen'?.5:.8))draft.p.push(p);
+    }
+    live.innerHTML=drawSvg(draft,-1);
+  }else if(erasing)rub(e);
+});
+const end=()=>{
+  if(drag){
+    const g=drag;drag=null;
+    if(g.mv<1){ // 탭: 위치를 되돌리고 편집 패널 열기
+      fr().pos[g.id]=g.q0;for(const {d,p0} of g.own)d.p=p0;
+      unsnap();place(fr().pos);openPlayer(g.id);
+    }else save();
+  }
+  if(draft){
+    const d=draft;draft=null;live.innerHTML='';
+    if(d.t!=='pen')d.p=rdp(d.p,.8);
+    const ok=d.t==='pen'?d.p.length>2:geo(d.p).L>2;
+    if(ok){fr().draw.push(d);renderInk();save()}else unsnap();
+  }
+  erasing=false;
+};
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+
+// ── 도구 ──
+$('#modes').addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;
+  for(const x of document.querySelectorAll('#modes button'))x.setAttribute('aria-pressed',x===b);
+  svg.classList.toggle('erase',mode==='erase');
+});
+$('#colors').innerHTML=COLORS.map((c,i)=>`<button class="sw" data-c="${c}" aria-label="선 색 ${i+1}" aria-pressed="${i===0}"><i style="background:${c}"></i></button>`).join('');
+$('#colors').addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(!b)return;color=b.dataset.c;
+  for(const x of document.querySelectorAll('#colors button'))x.setAttribute('aria-pressed',x===b);
+  if(mode==='move'||mode==='erase')$('#modes [data-m=skate]').click();
+});
+$('#views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.view=b.dataset.v;render();save()});
+$('#anim').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||playing)return;S.anim=b.dataset.a;render();save()});
+$('#rate').addEventListener('click',e=>{ // 재생 중에도 바꿀 수 있음
+  const b=e.target.closest('[data-r]');if(!b)return;S.rate=+b.dataset.r;
+  for(const x of document.querySelectorAll('#rate button'))x.setAttribute('aria-pressed',x===b);
+  save();
+});
+$('#undo').onclick=()=>{if(!undo.length||playing)return;redo.push(JSON.stringify(S));S=JSON.parse(undo.pop());render();save()};
+$('#redo').onclick=()=>{if(!redo.length||playing)return;undo.push(JSON.stringify(S));S=JSON.parse(redo.pop());render();save()};
+$('#resetf').onclick=()=>{ // 현재 장면만 처음 상태로: 선을 지우고 시작 위치로 (첫 장면은 센터 페이스오프, 이후 장면은 앞 장면이 끝난 위치)
+  if(playing)return;snap();
+  const pos=S.cur?endPos(S.frames[S.cur-1]):clone(face);
+  for(const k in pos)if(pos[k])pos[k]=[+pos[k][0].toFixed(1),+pos[k][1].toFixed(1)];
+  S.frames[S.cur]={pos,draw:[]};render();save();msg(`장면 ${S.cur+1}을 리셋했어요.`);
+};
+$('#clear').onclick=()=>{if(!fr().draw.length)return;snap();fr().draw=[];render();save()};
+$('#away').onclick=()=>{S.away=!S.away;render();save()};
+$('#preset').onchange=e=>{
+  const p=PRE[e.target.value];e.target.value='';if(!p||playing)return;
+  snap();const pos=clone(face);for(const k in p)pos[k]=p[k]?p[k].slice():null;
+  fr().pos=pos;fr().draw=[];render();save();
+};
+$('#frames').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||playing)return;S.cur=+b.dataset.f;render();save()});
+$('#addf').onclick=()=>{ // 새 장면은 현재 장면의 경로가 끝난 위치에서 시작
+  if(playing)return;snap();
+  const pos=endPos(fr());for(const k in pos)if(pos[k])pos[k]=[+pos[k][0].toFixed(1),+pos[k][1].toFixed(1)];
+  S.frames.splice(S.cur+1,0,{pos,draw:[]});S.cur++;render();save();
+};
+$('#delf').onclick=()=>{if(playing||S.frames.length<2)return;snap();S.frames.splice(S.cur,1);S.cur=Math.min(S.cur,S.frames.length-1);render();save()};
+
+// ── 애니메이션 ──
+const ease=k=>k<.5?2*k*k:1-((-2*k+2)**2)/2;
+function trans(A,B,f){ // 장면 사이 이동: 선수별 속도로 직선 이동
+  const ds={};let mx=0;
+  for(const id in els){const a=A[id],b=B[id];if(a&&b&&id!=='pk')ds[id]=Math.hypot(b[0]-a[0],b[1]-a[1])/(V*sp(id))}
+  if(A.pk&&B.pk){
+    ds.pk=Math.hypot(B.pk[0]-A.pk[0],B.pk[1]-A.pk[1])/VP;
+    for(const id in ds)if(id!=='pk'&&Math.hypot(A.pk[0]-A[id][0],A.pk[1]-A[id][1])<5&&Math.hypot(B.pk[0]-B[id][0],B.pk[1]-B[id][1])<5)ds.pk=ds[id]; // 퍽을 가진 선수와 함께 이동
+  }
+  for(const id in ds)mx=Math.max(mx,ds[id]);
+  return {f,dur:mx,hold:.3,at(t){const P={};
+    for(const id in els){const a=A[id],b=B[id];
+      if(a&&b){const q=ds[id]>0?ease(Math.min(1,t/ds[id])):1;P[id]=[a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q]}
+      else P[id]=(t<mx/2?a:b)||null}
+    return P}};
+}
+function stepSeg(base,paths,f){ // 같은 순서의 경로들을 동시에 실행
+  const items=paths.map(d=>{
+    const g=geo(d.p),pass=d.t==='pass',b=base[d.o],st=d.p[0];
+    return {d,g,off:!pass&&b?[b[0]-st[0],b[1]-st[1]]:[0,0],dur:g.L/(pass?VP:V*sp(d.o))};
+  });
+  return {f,dur:Math.max(.3,...items.map(x=>x.dur)),hold:.15,at(t){
+    const P=Object.assign({},base);
+    for(const it of items){
+      const a=along(it.g,Math.min(1,t/it.dur)*it.g.L),x=a[0]+it.off[0],y=a[1]+it.off[1];
+      if(it.d.t==='pass')P.pk=[x,y];
+      else{P[it.d.o]=[x,y];if(it.d.t==='drib')P.pk=[x+a[2]*3-a[3]*1.5,y+a[3]*3+a[2]*1.5]}
+    }
+    return P}};
+}
+function frameSteps(frame,f){
+  const own=frame.draw.filter(d=>d.t!=='pen'&&d.o&&frame.pos[d.o]&&d.p.length>1);
+  const segs=[];let base=frame.pos;
+  for(const s of [...new Set(own.map(d=>+d.s||1))].sort((a,b)=>a-b)){
+    const sg=stepSeg(base,own.filter(d=>(+d.s||1)===s),f);segs.push(sg);base=sg.at(sg.dur);
+  }
+  return {segs,end:base};
+}
+const endPos=frame=>clone(frameSteps(frame,0).end);
+function buildSegs(){
+  const segs=[],last=S.frames.length-1;
+  if(S.anim==='key'){
+    for(let i=S.cur<last?S.cur:0;i<last;i++)segs.push(trans(S.frames[i].pos,S.frames[i+1].pos,i));
+  }else for(let f=S.cur;f<=last;f++){
+    const r=frameSteps(S.frames[f],f);segs.push(...r.segs);
+    if(f<last&&segs.length)segs.push(trans(r.end,S.frames[f+1].pos,f));
+  }
+  return segs;
+}
+const playBtn=$('#play');
+function stop(){playing=0;playBtn.textContent='▶ 재생';render()}
+playBtn.onclick=()=>{
+  if(playing){stop();return}
+  if(S.anim==='key'&&S.frames.length<2){msg('장면을 2개 이상 만들면 재생할 수 있어요.');return}
+  const segs=buildSegs();
+  if(!segs.some(s=>s.dur>0)){msg(S.anim==='path'?'선수 위에서 시작하는 스케이팅·드리블·패스 선을 그리면 그 경로대로 움직여요.':'장면마다 선수 위치를 다르게 잡아 주세요.');return}
+  segs[segs.length-1].hold=.9;
+  ed.hidden=true;edSel=null;
+  playing=1;playBtn.textContent='■ 정지';
+  const show=f=>{if(S.cur!==f){S.cur=f}renderInk();renderFrames()};
+  let i=0,t=0,last=performance.now();show(segs[0].f);
+  const step=now=>{
+    if(!playing)return;
+    t+=Math.min(.1,(now-last)/1000)*S.rate;last=now;
+    while(t>=segs[i].dur+segs[i].hold){
+      t-=segs[i].dur+segs[i].hold;i++;
+      if(i>=segs.length){S.cur=S.frames.length-1;stop();save();return}
+      if(segs[i].f!==S.cur)show(segs[i].f);
+    }
+    place(segs[i].at(Math.min(t,segs[i].dur)));
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+// ── 시연 작전 (경로 방식) ── 경로: [종류, 선수, 순서, 점들, 색]
+const K='#111111',R='#c8102e',O='#e07a00';
+const DEMOS={
+  give:{view:'half',frames:[{
+    pos:{hG:[14,42.5],hLD:[132,25],hRD:[132,60],hLW:[150,12],hC:[140,42],hRW:[158,70],pk:[152.5,13.5],
+      aG:[186,42.5],aLD:[172,34],aRD:[173,53],aC:[152,33],aLW:[140,20],aRW:[143,56]},
+    draw:[
+      ['drib','hLW',1,[[150,12],[157,13],[163,18]]],
+      ['skate','hC',1,[[140,42],[152,49],[165,44]]],
+      ['skate','hRW',1,[[158,70],[170,62],[180,49]]],
+      ['pass','hLW',2,[[163,18],[164.5,41]]],
+      ['pass','hC',3,[[165,44],[188,42.5]],O],
+      ['skate','hLW',3,[[163,18],[172,24],[178,36]]],
+      ['skate','aC',1,[[152,33],[158,26],[161,21]],R],
+      ['skate','aLD',1,[[172,34],[171,38],[169,41]],R],
+      ['skate','aRD',1,[[173,53],[177,51],[178,46]],R],
+      ['skate','aC',2,[[161,21],[163,31]],R],
+      ['skate','aLD',3,[[169,41],[176,38]],R]
+    ]}]},
+  // 역습: ① 수비 존에서 퍽 탈취 → ② 중립 지역 속공 → ③ 3대2 마무리
+  rush:{view:'full',frames:[
+    {pos:{hG:[14,42.5],hLD:[28,32],hRD:[28,54],hC:[44,46],hLW:[50,20],hRW:[50,68],pk:[53.5,54.5],
+      aG:[186,42.5],aC:[56,54],aRW:[46,14],aLW:[48,74],aLD:[72,26],aRD:[72,60]},
+     draw:[
+      ['drib','aC',1,[[56,54],[46,56],[36,56]],R],
+      ['skate','hRD',1,[[28,54],[32,55]]],
+      ['skate','hC',1,[[44,46],[38,50]]],
+      ['pass','hRD',2,[[32,55],[38,50]]],
+      ['skate','hLW',2,[[50,20],[60,14],[72,14]]],
+      ['skate','hRW',2,[[50,68],[60,70],[72,68]]],
+      ['skate','aC',2,[[36,56],[38,52]],R],
+      ['drib','hC',3,[[38,50],[52,44],[70,42]]],
+      ['skate','hLD',3,[[28,32],[40,34],[52,36]]],
+      ['skate','aLD',3,[[72,26],[84,30]],R],
+      ['skate','aRD',3,[[72,60],[84,56]],R],
+      ['skate','aRW',3,[[46,14],[56,18]],R],
+      ['skate','aLW',3,[[48,74],[58,70]],R],
+      ['skate','aC',3,[[38,52],[50,50]],R]
+     ]},
+    {draw:[
+      ['drib','hC',1,[[70,42],[84,42],[96,40]]],
+      ['skate','hLW',1,[[72,14],[90,14],[108,16]]],
+      ['skate','hRW',1,[[72,68],[92,68],[112,64]]],
+      ['skate','hRD',1,[[32,55],[50,50],[68,46]]],
+      ['skate','hLD',1,[[52,36],[70,36],[86,36]]],
+      ['skate','aLD',1,[[84,30],[100,30],[116,30]],R],
+      ['skate','aRD',1,[[84,56],[100,54],[118,52]],R],
+      ['skate','aC',1,[[50,50],[66,48],[80,46]],R],
+      ['skate','aRW',1,[[56,18],[72,20]],R],
+      ['skate','aLW',1,[[58,70],[74,66]],R],
+      ['pass','hC',2,[[96,40],[108.5,17.5]]],
+      ['drib','hLW',3,[[108,16],[122,16],[136,20]]],
+      ['skate','hC',3,[[96,40],[114,42],[132,44]]],
+      ['skate','hRW',3,[[112,64],[126,62],[140,56]]],
+      ['skate','hRD',3,[[68,46],[90,44],[108,42]]],
+      ['skate','aLD',3,[[116,30],[128,26],[140,26]],R],
+      ['skate','aRD',3,[[118,52],[134,50],[150,48]],R],
+      ['skate','aC',3,[[80,46],[100,46]],R]
+     ]},
+    {draw:[
+      ['drib','hLW',1,[[136,20],[148,20],[158,24]]],
+      ['skate','hC',1,[[132,44],[150,42],[170,40]]],
+      ['skate','hRW',1,[[140,56],[152,56],[164,54]]],
+      ['skate','hRD',1,[[108,42],[126,42],[142,40]]],
+      ['skate','aLD',1,[[140,26],[150,26],[156,27]],R],
+      ['skate','aRD',1,[[150,48],[162,45],[172,43]],R],
+      ['skate','aC',1,[[100,46],[120,44],[136,42]],R],
+      ['pass','hLW',2,[[158,24],[163.5,52]]],
+      ['pass','hRW',3,[[164,54],[188,44]],O],
+      ['skate','hC',3,[[170,40],[180,41.5]]],
+      ['skate','aG',3,[[186,42.5],[186.5,45]],R]
+     ]}
+  ]}
+};
+function runDemo(key){
+  if(playing)stop();
+  snap();
+  const D=DEMOS[key];S.frames=[];
+  for(const spec of D.frames){ // 다음 장면은 앞 장면의 경로가 끝난 위치에서 시작
+    let pos=spec.pos?clone(spec.pos):endPos(S.frames[S.frames.length-1]);
+    for(const k in pos)if(pos[k])pos[k]=[+pos[k][0].toFixed(1),+pos[k][1].toFixed(1)];
+    S.frames.push({pos,draw:spec.draw.map(([t,o,st,p,c])=>({t,o,s:st,p:clone(p),c:c||K}))});
+  }
+  S.cur=0;S.anim='path';S.view=D.view;S.away=true;
+  const N={hC:'9',hLW:'17',hRW:'88',hLD:'4',hRD:'77',hG:'30'},SP={hLW:1.3,hRW:.8,aC:1.1,aRD:.9};
+  for(const id in N){const o=S.info[id]||(S.info[id]={});if(!o.n)o.n=N[id]}
+  for(const id in SP){const o=S.info[id]||(S.info[id]={});if(!o.sp)o.sp=SP[id]}
+  render();save();
+  setTimeout(()=>{if(!playing)playBtn.onclick()},700);
+}
+$('#demos').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)runDemo(b.dataset.d)});
+
+// ── 작전 저장 ──
+let mt;
+function msg(t){$('#msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>{$('#msg').textContent=''},3200)}
+const plays=()=>load('hb.plays')||{};
+function renderSaves(){
+  const n=Object.keys(plays());
+  $('#saves').innerHTML=n.length?n.map(x=>`<span class="chip"><button data-load="${esc(x)}">${esc(x)}</button><button data-del="${esc(x)}" aria-label="${esc(x)} 삭제">×</button></span>`).join('')
+    :'<span class="mute">저장한 작전이 여기에 쌓입니다.</span>';
+}
+$('#save').onclick=()=>{
+  const P=plays(),name=$('#pname').value.trim()||`작전 ${Object.keys(P).length+1}`;
+  P[name]={frames:clone(S.frames),away:S.away,view:S.view,anim:S.anim};
+  if(store('hb.plays',P)){msg(`“${name}” 저장됨`);$('#pname').value='';renderSaves()}
+  else msg('이 브라우저에서는 저장을 쓸 수 없어요.');
+};
+$('#saves').addEventListener('click',e=>{
+  const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]'),P=plays();
+  if(l&&P[l.dataset.load]&&!playing){
+    const p=P[l.dataset.load];snap();
+    S={frames:normFrames(clone(p.frames)),cur:0,away:p.away!==false,view:p.view||'full',info:S.info,anim:p.anim==='path'?'path':p.anim==='key'?'key':S.anim};
+    render();save();msg(`“${l.dataset.load}” 불러옴`);
+  }
+  if(d){delete P[d.dataset.del];store('hb.plays',P);renderSaves()}
+});
+
+render();renderSaves();
+// 오프라인 사용: 처음 한 번 열면 파일을 기기에 저장해 둠
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "아이스큐 작전판",
+  "short_name": "아이스큐",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#e4e8ec",
+  "theme_color": "#0b3d91",
+  "icons": [
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
